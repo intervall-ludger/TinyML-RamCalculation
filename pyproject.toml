@@ -1,0 +1,33 @@
+[project]
+name = "ramcalc"
+version = "0.1.0"
+description = "Estimate RAM usage of a neural network from its weights file and compare quantization savings"
+readme = "README.md"
+authors = [
+    { name = "ludgerradke", email = "radke@intervall.io" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "typer>=0.12",
+    "rich>=13",
+    "onnx>=1.16",
+    "gguf>=0.10",
+]
+
+[project.optional-dependencies]
+torch = ["torch>=2.0"]
+web = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
+
+[project.scripts]
+ramcalc = "ramcalc.cli:app"
+ramcalc-web = "ramcalc.web:cli"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel.force-include]
+"docs" = "ramcalc/_webstatic"
+
+[dependency-groups]
+dev = ["pytest>=8", "safetensors>=0.4", "httpx>=0.27"]

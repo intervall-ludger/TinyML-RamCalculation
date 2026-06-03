@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+
+# scratch model files (real fixtures live in tests/data/)
+/fixture*.pt
+/fixture*.pth
+/fixture*.safetensors
+/fixture*.onnx
+/fixture*.gguf
+/fixture*.onnx.data

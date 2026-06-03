@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ramcalc — model RAM &amp; quantization calculator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <header>
+      <h1>ramcalc</h1>
+      <p class="tagline">
+        Estimate the RAM a neural network needs, and compare quantization savings.
+        Everything runs in your browser — <strong>your file never leaves this page</strong>.
+      </p>
+    </header>
+
+    <section id="drop" class="drop">
+      <input type="file" id="file" accept=".safetensors,.pt,.pth,.bin,.ckpt,.onnx,.gguf" hidden />
+      <p>Drop a model file here, or <button type="button" id="browse" class="link">browse</button>.</p>
+      <p class="hint" id="formats-hint">Supported: .safetensors (.pt / ONNX / GGUF coming soon)</p>
+    </section>
+
+    <section id="error" class="error" hidden></section>
+
+    <section id="results" hidden>
+      <div id="model-line" class="model-line"></div>
+
+      <div class="controls">
+        <label>Optimizer
+          <select id="optimizer">
+            <option value="adam">Adam</option>
+            <option value="adamw">AdamW</option>
+            <option value="sgd_momentum">SGD + momentum</option>
+            <option value="sgd">SGD</option>
+            <option value="rmsprop">RMSprop</option>
+            <option value="none">none</option>
+          </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="amp" /> Mixed precision
+        </label>
+        <label id="shape-control" hidden>Input shape
+          <input type="text" id="input-shape" placeholder="1,3,224,224" size="12" />
+        </label>
+      </div>
+
+      <h2>Memory summary</h2>
+      <table id="summary"></table>
+
+      <h2>Quantization comparison</h2>
+      <table id="quant"></table>
+
+      <section id="device-section" hidden>
+        <h2>On-device fit <span class="sub-hint">weights → flash, activation peak → RAM</span></h2>
+        <table id="devices"></table>
+      </section>
+    </section>
+
+    <footer>
+      <a href="https://github.com/ludgerradke/TinyML-RamCalculation">GitHub</a>
+      · CLI: <code>uvx ramcalc model.pt</code>
+    </footer>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
