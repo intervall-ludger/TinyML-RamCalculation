@@ -28,7 +28,7 @@ def test_format_bytes_scales_units():
 def test_cli_runs_on_safetensors(safetensors_file):
     result = runner.invoke(app, [str(safetensors_file)])
     assert result.exit_code == 0
-    assert "Quantization comparison" in result.stdout
+    assert "Weights memory by precision" in result.stdout
     assert "params" in result.stdout
 
 

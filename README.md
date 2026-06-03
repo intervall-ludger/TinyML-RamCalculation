@@ -1,5 +1,7 @@
 # ramcalc
 
+> 🚧 **Work in progress** — APIs, output and numbers may still change.
+
 Estimate the RAM a neural network needs from its weights file, see how much
 quantization saves, and answer the TinyML question directly: **will this model
 fit on an ESP32 (or another MCU)?** Reads the file's metadata only — the actual
@@ -82,25 +84,31 @@ uv run ramcalc model.onnx --input-shape 1,3,224,224
 uv tool install ramcalc                        # permanent install
 ```
 
+The breakdown is grouped so each number sits under the question it answers —
+**weights** (storage/flash), **inference RAM** (weights + activation arena), and
+**training RAM** are kept distinct:
+
 ```
-resnet50.safetensors  format=safetensors  params=25,610,205 (25,557,032
-learnable + 53,173 buffers)  dtype=float32
-                             Memory summary
-┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ Component                    ┃                                  Size ┃
-┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ Parameters (stored)          │                              97.70 MB │
-│   ├─ learnable               │                              97.49 MB │
-│   └─ buffers (running stats) │                             207.91 KB │
-│ Inference total              │                              97.70 MB │
-│ Training total               │                             390.78 MB │
-└──────────────────────────────┴───────────────────────────────────────┘
-                           Quantization comparison
-│ fp32         │     4 │ 97.70 MB │   0.0% │ baseline      │
-│ fp16 / bf16  │     2 │ 48.85 MB │  50.0% │ half precision│
-│ int8         │     1 │ 24.42 MB │  75.0% │ 8-bit weights │
-│ int4         │   0.5 │ 12.21 MB │  87.5% │ nominal 4-bit │
-│ nf4          │ 0.516 │ 12.60 MB │  87.1% │ bnb + dq      │
+resnet50.onnx  format=onnx  params=25,557,032  dtype=float32
+                    Memory breakdown
+│ Weights — storage / flash                │           │
+│   Parameters (stored)                    │  97.29 MB │
+├──────────────────────────────────────────┼───────────┤
+│ Inference — RAM at runtime               │           │
+│   Activation peak (arena)                │   9.19 MB │
+│   Inference total                        │ 106.48 MB │
+├──────────────────────────────────────────┼───────────┤
+│ Training — RAM                           │           │
+│   Activations (forward sum, 1,3,224,224) │ 198.18 MB │
+│   Gradients                              │  97.29 MB │
+│   Optimizer                              │ 194.58 MB │
+│   Training total                         │ 587.34 MB │
+└──────────────────────────────────────────┴───────────┘
+      Weights memory by precision  (fp32 = uncompressed baseline)
+│ fp32         │     4 │ 97.29 MB │   0.0% │ baseline · full precision │
+│ fp16 / bf16  │     2 │ 48.64 MB │  50.0% │ half precision            │
+│ int8         │     1 │ 24.32 MB │  75.0% │ 8-bit weights             │
+│ int4         │   0.5 │ 12.16 MB │  87.5% │ nominal 4-bit             │
 ```
 
 | Option | Meaning |

@@ -57,7 +57,7 @@ class QuantScheme:
 
 
 QUANT_SCHEMES: list[QuantScheme] = [
-    QuantScheme("fp32", 4.0, "baseline"),
+    QuantScheme("fp32", 4.0, "baseline · full precision"),
     QuantScheme("fp16 / bf16", 2.0, "half precision"),
     QuantScheme("int8", 1.0, "8-bit weights"),
     QuantScheme("int4", 0.5, "nominal 4-bit"),

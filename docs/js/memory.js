@@ -25,7 +25,7 @@ export function dtypeBytes(dtype) {
 
 // Realistic bytes per weight including block-scale overhead.
 export const QUANT_SCHEMES = [
-  { name: "fp32", bytesPerParam: 4.0, note: "baseline" },
+  { name: "fp32", bytesPerParam: 4.0, note: "baseline · full precision" },
   { name: "fp16 / bf16", bytesPerParam: 2.0, note: "half precision" },
   { name: "int8", bytesPerParam: 1.0, note: "8-bit weights" },
   { name: "int4", bytesPerParam: 0.5, note: "nominal 4-bit" },

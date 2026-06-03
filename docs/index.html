@@ -46,10 +46,14 @@
         </label>
       </div>
 
-      <h2>Memory summary</h2>
+      <div id="cards" class="cards"></div>
+
+      <h2>Memory breakdown</h2>
       <table id="summary"></table>
 
-      <h2>Quantization comparison</h2>
+      <h2>Weights memory by precision
+        <span class="sub-hint">weights only · fp32 = uncompressed baseline</span>
+      </h2>
       <table id="quant"></table>
 
       <section id="device-section" hidden>

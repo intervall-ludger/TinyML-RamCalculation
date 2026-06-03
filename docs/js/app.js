@@ -84,7 +84,17 @@ function showError(msg) {
 }
 
 function renderData(model, report) {
-  const activation = report.activationBytes ?? null;
+  const sum = report.activationBytes ?? null;
+  const peak = report.activationPeakBytes ?? null;
+  const infAct = peak ?? sum; // inference reuses memory -> peak is the right number
+  const int8 = report.quantRows.find((r) => r.name === "int8");
+  const d = {
+    sum,
+    peak,
+    inferenceTotal: model.paramBytes + (infAct ?? 0),
+    trainingTotal: report.trainingTotal + (sum ?? 0),
+    int8Weights: int8 ? int8.totalBytes : null,
+  };
 
   let line =
     `<strong>${model.path}</strong>  format=${model.format}  ` +
@@ -97,10 +107,34 @@ function renderData(model, report) {
   line += `  <span class="muted">dtype=${model.dominantDtype}</span>`;
   $("model-line").innerHTML = line;
 
-  renderSummary(model, report, activation);
+  renderCards(model, report, d);
+  renderSummary(model, report, d);
   renderQuant(report);
   renderDevices(report);
   resultsEl.hidden = false;
+}
+
+function card(label, value, sub) {
+  return (
+    `<div class="card"><div class="card-label">${label}</div>` +
+    `<div class="card-value">${value}</div><div class="card-sub">${sub}</div></div>`
+  );
+}
+
+function renderCards(model, report, d) {
+  const wSub = d.int8Weights
+    ? `${model.dominantDtype} · int8: ${formatBytes(d.int8Weights)}`
+    : model.dominantDtype;
+  const iSub =
+    d.peak != null
+      ? "weights + activation peak"
+      : d.sum != null
+        ? "weights + activations (no arena)"
+        : "weights only — no graph";
+  $("cards").innerHTML =
+    card("Weights <span class='card-tag'>storage / flash</span>", formatBytes(model.paramBytes), wSub) +
+    card("Inference RAM", formatBytes(d.inferenceTotal), iSub) +
+    card("Training RAM", formatBytes(d.trainingTotal), "weights + grads + optimizer + activations");
 }
 
 function deviceVerdict(d) {
@@ -144,35 +178,42 @@ function renderDevices(report) {
       .join("");
 }
 
-function renderSummary(model, report, activation) {
+function renderSummary(model, report, d) {
   const t = report.training;
-  const inference = model.paramBytes + (activation ?? 0);
-  const trainingTotal = report.trainingTotal + (activation ?? 0);
+  const shape = report.inputShape ? report.inputShape.join(",") : "batch=1";
+  const rows = [];
 
-  const rows = [["", "Parameters (stored)", formatBytes(model.paramBytes)]];
+  rows.push(["section", "Weights — storage / flash", ""]);
+  rows.push(["", "Parameters (stored)", formatBytes(model.paramBytes)]);
   if (model.bufferParams) {
-    rows.push(["sub", "  ├─ learnable", formatBytes(model.paramBytes - model.bufferBytes)]);
-    rows.push(["sub", "  └─ buffers (running stats)", formatBytes(model.bufferBytes)]);
+    rows.push(["sub", "├─ learnable", formatBytes(model.paramBytes - model.bufferBytes)]);
+    rows.push(["sub", "└─ buffers (running stats)", formatBytes(model.bufferBytes)]);
   }
-  if (activation != null) {
-    const shape = report.inputShape ? report.inputShape.join(",") : "batch=1";
-    rows.push(["", `Activations (forward sum, ${shape})`, formatBytes(activation)]);
+
+  rows.push(["section", "Inference — RAM at runtime", ""]);
+  if (d.peak != null) {
+    rows.push(["", "Activation peak (arena)", formatBytes(d.peak)]);
+  } else if (d.sum != null) {
+    rows.push(["muted", "Activation peak", "no arena — needs ONNX graph"]);
   } else {
     rows.push(["muted", "Activations", "n/a (weights-only file)"]);
   }
-  if (report.activationPeakBytes != null) {
-    rows.push(["", "Activation peak (arena)", formatBytes(report.activationPeakBytes)]);
+  rows.push(["total", "Inference total", formatBytes(d.inferenceTotal)]);
+
+  rows.push(["section", "Training — RAM", ""]);
+  if (d.sum != null) {
+    rows.push(["", `Activations (forward sum, ${shape})`, formatBytes(d.sum)]);
   }
-  rows.push(["", "Inference total", formatBytes(inference)]);
-  rows.push(["", "Training: gradients", formatBytes(t.gradients)]);
-  rows.push(["", "Training: optimizer", formatBytes(t.optimizer)]);
-  if (t.masterCopy) rows.push(["", "Training: fp32 master copy", formatBytes(t.masterCopy)]);
-  rows.push(["total", "Training total", formatBytes(trainingTotal)]);
+  rows.push(["", "Gradients", formatBytes(t.gradients)]);
+  rows.push(["", "Optimizer", formatBytes(t.optimizer)]);
+  if (t.masterCopy) rows.push(["", "fp32 master copy", formatBytes(t.masterCopy)]);
+  rows.push(["total", "Training total", formatBytes(d.trainingTotal)]);
 
   $("summary").innerHTML =
     "<tr><th>Component</th><th class='num'>Size</th></tr>" +
     rows
       .map(([cls, label, size]) => {
+        if (cls === "section") return `<tr class="section"><td colspan="2">${label}</td></tr>`;
         const c = cls ? ` class="${cls}"` : "";
         return `<tr${c}><td>${label}</td><td class="num">${size}</td></tr>`;
       })

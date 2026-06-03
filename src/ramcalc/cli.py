@@ -48,35 +48,44 @@ def _render(report: Report) -> None:
     header += f"  dtype=[yellow]{model.dominant_dtype}[/yellow]"
     console.print(header)
 
-    summary = Table(title="Memory summary", show_header=True, header_style="bold")
+    t = report.training
+    shape = ",".join(map(str, report.input_shape)) if report.input_shape else "batch=1"
+    summary = Table(title="Memory breakdown", show_header=True, header_style="bold")
     summary.add_column("Component")
     summary.add_column("Size", justify="right")
-    summary.add_row("Parameters (stored)", _format_bytes(report.param_bytes))
-    if model.buffer_params:
-        summary.add_row("  ├─ learnable", _format_bytes(report.param_bytes - model.buffer_bytes))
-        summary.add_row("  └─ buffers (running stats)", _format_bytes(model.buffer_bytes))
-    if report.activation_bytes is not None:
-        shape = ",".join(map(str, report.input_shape)) if report.input_shape else "batch=1"
-        summary.add_row(f"Activations (forward sum, {shape})", _format_bytes(report.activation_bytes))
-    else:
-        summary.add_row("Activations", "[dim]n/a (no graph — use ONNX/TorchScript)[/dim]")
-    if report.activation_peak_bytes is not None:
-        summary.add_row("Activation peak (arena)", _format_bytes(report.activation_peak_bytes))
-    summary.add_row("Inference total", _format_bytes(report.inference_bytes))
-    t = report.training
-    summary.add_row("Training: gradients", _format_bytes(t.gradients))
-    summary.add_row("Training: optimizer", _format_bytes(t.optimizer))
-    if t.master_copy:
-        summary.add_row("Training: fp32 master copy", _format_bytes(t.master_copy))
-    summary.add_row("Training total", _format_bytes(report.training_bytes))
-    console.print(summary)
-    if report.activation_bytes is not None:
-        console.print(
-            "[dim]Activations = sum of all forward intermediate tensors "
-            "(conservative upper bound, not the reused-memory peak).[/dim]"
-        )
 
-    quant = Table(title="Quantization comparison", show_header=True, header_style="bold")
+    summary.add_row("[bold cyan]Weights — storage / flash[/bold cyan]", "")
+    summary.add_row("  Parameters (stored)", _format_bytes(report.param_bytes))
+    if model.buffer_params:
+        summary.add_row("    ├─ learnable", _format_bytes(report.param_bytes - model.buffer_bytes))
+        summary.add_row("    └─ buffers (running stats)", _format_bytes(model.buffer_bytes))
+
+    summary.add_section()
+    summary.add_row("[bold cyan]Inference — RAM at runtime[/bold cyan]", "")
+    if report.activation_peak_bytes is not None:
+        summary.add_row("  Activation peak (arena)", _format_bytes(report.activation_peak_bytes))
+    elif report.activation_bytes is not None:
+        summary.add_row("  Activation peak", "[dim]no arena — needs ONNX graph[/dim]")
+    else:
+        summary.add_row("  Activations", "[dim]n/a (weights-only file)[/dim]")
+    summary.add_row("  [bold]Inference total[/bold]", _format_bytes(report.inference_bytes))
+
+    summary.add_section()
+    summary.add_row("[bold cyan]Training — RAM[/bold cyan]", "")
+    if report.activation_bytes is not None:
+        summary.add_row(f"  Activations (forward sum, {shape})", _format_bytes(report.activation_bytes))
+    summary.add_row("  Gradients", _format_bytes(t.gradients))
+    summary.add_row("  Optimizer", _format_bytes(t.optimizer))
+    if t.master_copy:
+        summary.add_row("  fp32 master copy", _format_bytes(t.master_copy))
+    summary.add_row("  [bold]Training total[/bold]", _format_bytes(report.training_bytes))
+    console.print(summary)
+
+    quant = Table(
+        title="Weights memory by precision  (fp32 = uncompressed baseline)",
+        show_header=True,
+        header_style="bold",
+    )
     quant.add_column("Scheme")
     quant.add_column("Bytes/param", justify="right")
     quant.add_column("Total", justify="right")
@@ -91,6 +100,9 @@ def _render(report: Report) -> None:
             row.note,
         )
     console.print(quant)
+    console.print(
+        "[dim]Weights only — activations and training memory are separate (see summary above).[/dim]"
+    )
 
     _render_devices(report)
 

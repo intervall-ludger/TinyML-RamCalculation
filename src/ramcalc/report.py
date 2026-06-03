@@ -24,11 +24,20 @@ class Report:
         return self.model.param_bytes
 
     @property
+    def inference_activation(self) -> float | None:
+        """At inference, memory is reused, so the peak (arena) is the right
+        number; fall back to the forward sum when no graph gives a peak."""
+        if self.activation_peak_bytes is not None:
+            return self.activation_peak_bytes
+        return self.activation_bytes
+
+    @property
     def inference_bytes(self) -> float:
-        return self.param_bytes + (self.activation_bytes or 0.0)
+        return self.param_bytes + (self.inference_activation or 0.0)
 
     @property
     def training_bytes(self) -> float:
+        # Training keeps every forward activation for backward -> the sum.
         return self.training.total + (self.activation_bytes or 0.0)
 
 
